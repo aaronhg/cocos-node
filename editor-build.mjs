@@ -12,15 +12,18 @@ export async function findBridge(project, ports = PORTS) {
   return all.find((r) => r?.ready && r.token && real(r.project) === real(project)) ?? null;
 }
 /** One build. code 36 is the builder's success (34 failed, 32 bad options); coir's bridge calls every code but 0 a failure, so `ok` isn't read.
- *  Missing scripts are only in the log: without one the build isn't known to be good */
-export async function build(bridge, project, outputName, options) {
+ *  Missing scripts are only in the log: without one the build isn't known to be good. Nor is one whose page is gone when the editor has settled */
+export async function build(bridge, project, outputName, options, settle = 2000) {
   const t0 = Date.now(), res = await (await fetch(`http://127.0.0.1:${bridge.port}/build`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bridge-Token': bridge.token, 'X-Coir-Token': bridge.token },
     body: JSON.stringify({ platform: 'web-mobile', wait: true, debug: true, options: { ...options, debug: true, outputName } }), signal: AbortSignal.timeout(600000) })).json();
+  if (res.code === 36) await new Promise((ok) => setTimeout(ok, settle)); // 3.8.6, asked for another build within a second of this one's end, runs this one again and stops halfway: an empty folder
   const dir = path.join(project, 'temp/builder/log'), logs = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => path.join(dir, f)).filter((f) => fs.statSync(f).mtimeMs >= t0).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs) : [];
   const text = logs[0] ? fs.readFileSync(logs[0], 'utf8') : '';
   // the last one is "module not found" from an editor set to Chinese
   const missing = (text.match(/Missing class|is missing or invalid|\u627e\u4e0d\u5230\u6a21\u5757/g) || []).length;
-  return { ok: res.code === 36 && !!text && !missing, code: res.code, error: res.error ?? (res.code === 36 && !text ? 'it built, but there is no log, so missing scripts can\'t be seen' : undefined), log: logs[0] ?? null, missing };
+  const page = fs.existsSync(path.join(project, 'build', outputName, 'index.html')), built = res.code === 36;
+  const error = res.error ?? (!built ? text.match(/error: ?(Error: .*)/)?.[1] : !text ? 'it built, but there is no log, so missing scripts can\'t be seen' : !page ? 'the editor says it built, but there is no index.html' : undefined);
+  return { ok: built && !!text && page && !missing, code: res.code, error, log: logs[0] ?? null, missing };
 }
 const git = (project, ...a) => execFileSync('git', ['-C', project, ...a], { encoding: 'utf8' });
 export const dirty = (project) => { try { return new Set(git(project, 'status', '--porcelain', '-z').split('\0').filter(Boolean)); } catch { return null; } }; // not a git project: nothing to put back
