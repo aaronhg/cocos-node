@@ -1,0 +1,6 @@
+.cache/
+/node_modules/
+.DS_Store
+# what is known about a private framework stays on this machine; only the made-up example is in the repo
+profiles/*
+!profiles/example/

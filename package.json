@@ -1,0 +1,9 @@
+{
+  "name": "cocos-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs a Cocos Creator 3.x game in Node to test what it does, without a browser",
+  "type": "module",
+  "engines": { "node": ">=22.15" },
+  "scripts": { "check": "node --test --test-concurrency=4 \"test/*.test.mjs\"" }
+}
