@@ -73,10 +73,15 @@ node tsc-diff.mjs <start point> <now> [--decl <a copy of the project the editor 
 
 Lists only errors the start point doesn't have. A syntax error on either side is exit 2: the compiler checks no types then. Cocos' declarations are in the editor's `temp/`: when neither side has it, give `--decl`.
 
-## A build through the open editor
+## A build through the open editor, or a build server
 
 ```bash
 node editor-build.mjs <project> <output name> [--profile …] [--port <the bridge's>]     # → <project>/build/<output name>, debug
 ```
 
 Needs cocos-bridge (or coir's bridge) in the editor. It changes `.png.meta` files in the project and puts back those that were clean.
+
+Without the editor: any server that answers like the bridge, on a port the bridge would use (or `--port`). `editor-build` finds it the same way. Two answers differ from the editor's:
+
+- `/ready` also has `buildDir`: that is how `editor-build` knows there is no editor and no builder log.
+- `/build` takes `allowMissing` (leave a broken reference empty and build on, as the editor does; always sent) and answers `{ code, error, missing, missingClasses }`: `code` 36 is a success, `missing` lists the broken references, `missingClasses` the scripts not found.

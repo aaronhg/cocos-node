@@ -30,6 +30,15 @@ test('editor-build: finds the editor of this project; 36 is a success whatever t
   const main = (body, text) => { answer = { body, log: text }; return run('editor-build.mjs', project, 'out', '--port', String(ports[1])); };
   const done = await main({ code: 36 }, 'build'), failed = await main({ code: 34 }, 'build'), gone = await main('drop'); assert.equal(done.code, 0, done.out); assert.equal(failed.code, 1, failed.out); assert.equal(gone.code, 2, gone.out); assert.match(gone.out, /can't run/);
 });
+test('editor-build through a build server without an editor: 36 with no builder log is a success, broken references are left empty as the editor does, a missing class fails', async (t) => {
+  const project = path.join(tmp(t), 'game'), page = path.join(project, 'build/out/index.html'); fs.mkdirSync(path.dirname(page), { recursive: true }); fs.writeFileSync(page, ''); let answer, seen;
+  const s = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; if (q.url === '/ready') return r.end(JSON.stringify({ ready: true, project, token: 'T', buildDir: path.join(project, 'build') })); seen = JSON.parse(b); r.end(JSON.stringify(answer)); });
+  const port = await new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(s.address().port))); t.after(() => s.close()); const b = await findBridge(project, [port]);
+  const go = (body) => { answer = body; return build(b, project, 'out', {}, 0); };
+  const done = await go({ ok: true, code: 36, missing: [{ uuid: 'u', usedBy: 'db://assets/a.prefab' }], missingClasses: [] }); assert.deepEqual([done.ok, done.missingAssets, seen.options.allowMissing], [true, 1, true]);
+  assert.equal((await go({ ok: true, code: 36, missingClasses: ['A'] })).ok, false, 'a class is missing'); assert.equal((await go({ ok: true, code: 0 })).ok, false, 'only 36 is a success'); assert.match((await go({ ok: false, code: 34, error: 'hook failed' })).error, /hook failed/);
+  fs.rmSync(page); assert.equal((await go({ ok: true, code: 36 })).ok, false, 'no page');
+});
 test('editor-build puts back only the .png.meta the build changed', (t) => {
   const d = tmp(t), p = path.join(d, 'game'), git = (...a) => execFileSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a]), w = (f, s) => fs.writeFileSync(path.join(p, f), s), r = (f) => fs.readFileSync(path.join(p, f), 'utf8');
   fs.mkdirSync(p); for (const f of ['é 1.png.meta', 'mine.png.meta', 'a.ts']) w(f, 'old'); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'x');

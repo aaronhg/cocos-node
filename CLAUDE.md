@@ -23,7 +23,7 @@ Compare the game time and the count of random numbers `run-build` prints as well
 
 | path | what |
 |---|---|
-| the root | only what is run by hand: `run-src`, `run-build`, `run-many`, `editor-build` (a build through the open editor), `tsc-diff` (type errors that are new) |
+| the root | only what is run by hand: `run-src`, `run-build`, `run-many`, `editor-build` (a build through the open editor, or a build server that answers like its bridge), `tsc-diff` (type errors that are new) |
 | `lib/src-harness.mjs` | source layer: module loader, `cc` shell, virtual clock |
 | `lib/game.mjs` | build layer: opens a game, one clock, calls the profile |
 | `lib/shim.cjs`, `lib/glenum.json`, `lib/mp3-dur.cjs` | the fake browser · WebGL constants · how long a clip lasts |
@@ -51,4 +51,4 @@ Compare the game time and the count of random numbers `run-build` prints as well
 - Build layer: the debug build and its mock data decide what can be seen. The clock and the random numbers are fixed, but files load in real
   time: under load something may come some frames later, so compare times with a tolerance.
 - `note: not idle after 30 s`: the test still ran, on a game that wasn't waiting for the player.
-- `editor-build` says `build ok`: the builder answered 36 and the log names no missing script. Not that the game starts.
+- `editor-build` says `build ok`: the builder answered 36 and the log names no missing script (a build server writes no log: it answered 36 and listed no missing class). Not that the game starts.
